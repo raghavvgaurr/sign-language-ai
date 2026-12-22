@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#09090b">
 <title>Claude Gesture · Sign-to-Speech AI</title>
 <link rel="stylesheet" href="vendor/lenis.css">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body data-mode="phrase">
 <div class="grain" aria-hidden="true"></div>
@@ -83,7 +83,7 @@
         <summary>Settings</summary>
         <div class="setGrid">
           <label>Voice
-            <select id="voiceSel"><option value="heart">Heart · natural female</option><option value="michael">Michael · natural male</option></select>
+            <select id="voiceSel"><option value="f">Female · natural</option><option value="m">Male · natural</option></select>
           </label>
           <label>Model
             <select id="modelSel">
@@ -103,6 +103,7 @@
         <div class="outHead">
           <h3>Output</h3>
           <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <div class="seg langSeg" id="langSeg" role="group" aria-label="Output language"><button data-lang="en">EN</button><button data-lang="hi">हिं</button></div>
           <button class="iconBtn" id="bReplay" title="Say it again">↻ Replay</button>
         </div>
         <p class="outText" id="outText"><span class="placeholder">What you sign will appear here, and be spoken.</span></p>
@@ -111,12 +112,14 @@
 
       <div class="card boardCard">
         <div class="outHead"><h3>Phrases</h3><button class="iconBtn" id="bReset" hidden>Reset</button><button class="iconBtn" id="bEdit">Edit</button></div>
+        <div class="aiRow" id="boardAi" hidden><input id="sitIn" maxlength="80" placeholder="Situation, e.g. hospital visit"><button id="bBoardAi">Write with AI</button></div>
         <div class="boardList" id="boardList" data-lenis-prevent></div>
       </div>
 
       <div class="card builder">
         <h3>Message</h3>
         <div class="tokens"><span id="tokens"></span><span class="cur" id="curWord"></span><span class="caret">|</span><span class="tokensEmpty" id="tokensEmpty">Signed words collect here…</span></div>
+        <div class="chips" id="sugg" aria-label="Word suggestions"></div>
         <div class="btnRow">
           <button id="bSpace">Space</button>
           <button id="bBack">Back</button>
@@ -128,6 +131,8 @@
       <div class="card chat">
         <div class="outHead"><h3>Conversation</h3><button class="iconBtn mic" id="bMic" title="The hearing person speaks">Reply by voice</button></div>
         <div id="chat" data-lenis-prevent><p class="chatEmpty" id="chatEmpty">Signed sentences and spoken replies show up here.</p></div>
+        <div class="chips" id="replies" aria-label="Suggested replies"></div>
+        <form class="aiRow" id="heardForm"><input id="heardIn" maxlength="200" placeholder="…or type what they said"><button>Add</button></form>
       </div>
     </div>
   </div>
@@ -185,6 +190,6 @@
 
 <script src="vendor/lenis.min.js"></script>
 <script type="module" src="ui.js?v=5"></script>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

@@ -267,3 +267,16 @@ button.tile:hover{background:#ffffff10;border-color:var(--line2)}button.tile:act
   .learnRow{justify-content:center}.target{font-size:110px;width:auto}
 }
 .stage,.side,.card{min-width:0}
+
+/* v6: AI helpers — word suggestions, reply chips, situation box */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;min-height:0}
+.chips:empty{display:none}
+.chips button{padding:6px 12px;border-radius:999px;font-size:14px;background:rgba(200,255,80,.12);border:1px solid rgba(200,255,80,.35);animation:fadeUp .25s both}
+.chips .thinking{font-size:13px;opacity:.7}
+.aiRow{display:flex;gap:6px;margin:8px 0}
+.aiRow[hidden]{display:none}
+.aiRow input{flex:1;min-width:0}
+.aiRow input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:7px 10px}
+.aiRow button,.chips button{background:#ffffff08;border:1px solid var(--line);border-radius:11px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.chips button{border-radius:99px;background:rgba(200,255,80,.12);border-color:rgba(200,255,80,.35)}
+.langSeg{padding:3px;border-radius:99px;margin-right:6px}.langSeg button{padding:5px 11px;border-radius:99px;font-size:12.5px}

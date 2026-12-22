@@ -5,7 +5,9 @@ const $ = (id) => document.getElementById(id);
 const video = $("video"), canvas = $("overlay"), ctx = canvas.getContext("2d");
 const S = { mode: "phrase", model: "ensemble", hold: 600, top: [], ws: null, inflight: false, sentAt: 0,
   cand: null, candStart: 0, lastSeen: 0, cur: "", tokens: [], tab: "talk", fps: 0, lat: 0, chat: [],
-  board: loadBoard(), locked: null, gestureAt: 0, offSince: 0, voice: localStorage.getItem("cg_voice") || "heart" };
+  board: loadBoard(), locked: null, gestureAt: 0, offSince: 0, gender: localStorage.getItem("cg_gender") || "f", lang: localStorage.getItem("cg_lang") || "en" };
+const VOICE = { en: { f: "heart", m: "michael" }, hi: { f: "hindi_f", m: "hindi_m" } }; // language x gender -> server voice
+Object.defineProperty(S, "voice", { get: () => VOICE[S.lang][S.gender] });
 
 // Built-in MediaPipe Gesture Recognizer (pretrained deep-learning model) -> words
 const QUICK = { Thumb_Up: "YES", Thumb_Down: "NO", Open_Palm: "HELLO", Closed_Fist: "STOP", Victory: "THANK YOU", ILoveYou: "I LOVE YOU", Pointing_Up: "WAIT" };
@@ -160,14 +162,47 @@ function renderLive() { // top-3 chips on the video + big label in the ring
 }
 function setRing(p) { $("holdRing").style.strokeDashoffset = 327 * (1 - p); }
 function flash() { $("bigLabel").animate([{ transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 350, easing: "cubic-bezier(.2,.7,.1,1)" }); }
+let suggWords = [], suggTimer;
+function renderSugg(words) {
+  $("sugg").innerHTML = "";
+  for (const w of words) { const b = document.createElement("button"); b.textContent = w; b.onclick = () => pickWord(w); $("sugg").append(b); }
+}
+function pickWord(w) { S.cur = ""; S.tokens.push(w.toUpperCase()); renderTokens(); }
+function suggest() { // LLM completes the word being spelled; reuse the last answer while it still fits (Groq: 10 requests/min)
+  clearTimeout(suggTimer);
+  const p = S.cur.toLowerCase();
+  if (S.mode !== "alphabet" || p.length < 2) { suggWords = []; return renderSugg([]); }
+  const fit = suggWords.filter((w) => w.startsWith(p));
+  if (fit.length) return renderSugg(fit);
+  renderSugg([]);
+  suggTimer = setTimeout(async () => {
+    const r = await post("/api/suggest", { prefix: p, before: S.tokens.join(" ") }).catch(() => ({ words: [] }));
+    if (S.cur.toLowerCase() !== p) return; // user kept spelling
+    suggWords = r.words || []; renderSugg(suggWords);
+  }, 600);
+}
 function renderTokens() {
+  suggest();
   $("tokens").textContent = S.tokens.join(" ") + (S.tokens.length && S.cur ? " " : "");
   $("curWord").textContent = S.cur;
   $("tokensEmpty").hidden = !!allText();
 }
 
 // The one place every finished sentence goes: big output card + conversation + voice
-function showOutput(text, note) {
+const isHindi = () => S.lang === "hi";
+const hiCache = new Map();
+async function toHindi(texts) { // one LLM call for all missing sentences; falls back to English
+  const todo = texts.filter((t) => !hiCache.has(t));
+  if (todo.length) {
+    const r = await post("/api/translate", { texts: todo }).catch(() => ({}));
+    (r.texts || []).forEach((h, i) => { if (!r.error) hiCache.set(todo[i], h); });
+  }
+  return texts.map((t) => hiCache.get(t) || t);
+}
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((x) => x.json());
+
+async function showOutput(text, note) {
+  if (isHindi()) { const [hi] = await toHindi([text]); if (hi !== text) { note = `${note} · ${text}`; text = hi; } }
   $("outText").innerHTML = text.split(" ").map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(" "); // word-by-word reveal
   $("outNote").textContent = note;
   $("output").classList.remove("pop"); void $("output").offsetWidth; $("output").classList.add("pop");
@@ -207,8 +242,9 @@ async function speak(text) {
     u.onend = () => speaking(false); speechSynthesis.speak(u);
   }
 }
-function prewarm() { // make the fixed sentences instant: synthesise them once in the background
-  const texts = [...Object.values(S.board), "Correct"];
+async function prewarm() { // make the fixed sentences instant: synthesise them once in the background
+  let texts = [...Object.values(S.board), "Correct"];
+  if (isHindi()) texts = await toHindi(texts);
   texts.reduce((p, t) => p.then(() => getAudio(t).catch(() => {})), Promise.resolve());
 }
 
@@ -229,10 +265,21 @@ function listen() {
   if (!SR) return addChat("them", "(voice reply needs Chrome or Edge)");
   const rec = new SR(); rec.lang = "en-IN"; rec.interimResults = false;
   $("bMic").classList.add("rec"); $("bMic").textContent = "Listening…";
-  rec.onresult = (e) => addChat("them", e.results[0][0].transcript, "voice");
+  rec.onresult = (e) => heard(e.results[0][0].transcript, "voice");
   rec.onend = () => { $("bMic").classList.remove("rec"); $("bMic").textContent = "Reply by voice"; };
   rec.onerror = (e) => addChat("them", `(mic: ${e.error})`);
   rec.start();
+}
+
+async function heard(text, how) {
+  addChat("them", text, how); $("replies").innerHTML = `<span class="thinking">Suggesting replies…</span>`;
+  const r = await post("/api/replies", { heard: text, context: S.chat.slice(-6).join("\n") }).catch(() => ({ replies: [] }));
+  $("replies").innerHTML = "";
+  for (const t of r.replies || []) {
+    const b = document.createElement("button"); b.textContent = t;
+    b.onclick = () => { $("replies").innerHTML = ""; showOutput(t, "AI reply, tapped"); };
+    $("replies").append(b);
+  }
 }
 
 const HELP = {
@@ -260,7 +307,7 @@ function renderBoard() {
     g.append(tile);
   }
   $("bEdit").textContent = editing ? "Done" : "Edit";
-  $("bReset").hidden = !editing;
+  $("bReset").hidden = !editing; $("boardAi").hidden = !editing;
 }
 function sayPhrase(k, how = "signed") {
   showOutput(S.board[k], `${how} ${icon(k)}`);
@@ -344,9 +391,26 @@ document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
 $("modeSeg").onclick = (e) => { const m = e.target.closest("button")?.dataset.mode; if (m) setMode(m); };
 $("bEdit").onclick = () => { editing = !editing; renderBoard(); };
 $("bReset").onclick = () => { S.board = resetBoard(); renderBoard(); };
+$("bBoardAi").onclick = async () => {
+  const situation = $("sitIn").value.trim(); if (!situation) return $("sitIn").focus();
+  const b = $("bBoardAi"); b.disabled = true; b.textContent = "Writing…";
+  const keys = Object.keys(S.board);
+  const r = await post("/api/board", { situation, keys }).catch(() => ({ error: "no connection" }));
+  b.disabled = false; b.textContent = "Write with AI";
+  if (r.error) return alert(r.error);
+  keys.forEach((k, i) => (S.board[k] = r.phrases[i])); saveBoard(S.board);
+  editing = false; renderBoard(); prewarm();
+};
+$("heardForm").onsubmit = (e) => { e.preventDefault(); const t = $("heardIn").value.trim(); if (t) { $("heardIn").value = ""; heard(t, "typed"); } };
 $("modelSel").onchange = (e) => (S.model = e.target.value);
-$("voiceSel").value = S.voice;
-$("voiceSel").onchange = (e) => { S.voice = e.target.value; localStorage.setItem("cg_voice", S.voice); speak("Hi, this is my voice."); };
+function setLang(l) {
+  S.lang = l; localStorage.setItem("cg_lang", l);
+  document.querySelectorAll("#langSeg button").forEach((b) => b.classList.toggle("on", b.dataset.lang === l));
+}
+setLang(S.lang);
+$("langSeg").onclick = (e) => { const l = e.target.closest("button")?.dataset.lang; if (l && l !== S.lang) { setLang(l); prewarm(); showOutput("Hi, this is my voice.", "voice test"); } };
+$("voiceSel").value = S.gender;
+$("voiceSel").onchange = (e) => { S.gender = e.target.value; localStorage.setItem("cg_gender", S.gender); prewarm(); showOutput("Hi, this is my voice.", "voice test"); };
 $("holdMs").oninput = (e) => { S.hold = +e.target.value; $("holdVal").textContent = `${(S.hold / 1000).toFixed(1)}s`; };
 $("bSpace").onclick = endWord; $("bBack").onclick = backspace;
 $("bClear").onclick = () => { S.tokens = []; S.cur = ""; renderTokens(); };

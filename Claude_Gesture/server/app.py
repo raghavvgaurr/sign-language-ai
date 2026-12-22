@@ -92,7 +92,7 @@ async def ws(sock: WebSocket):
 
 # Natural offline voice: Kokoro-82M (Hugging Face hexgrad/Kokoro-82M, Apache-2.0), int8 ONNX on CPU, ~1x real time.
 TTS_DIR = os.path.join(MODELS, "tts")
-VOICES = {"heart": "af_heart", "michael": "am_michael"}
+VOICES = {"heart": ("af_heart", "en-us"), "michael": ("am_michael", "en-us"), "hindi_f": ("hf_alpha", "hi"), "hindi_m": ("hm_omega", "hi")}
 _tts, _tts_cache, _tts_lock = None, {}, threading.Lock()
 
 
@@ -104,7 +104,8 @@ def tts_wav(text, voice):
             if _tts is None:
                 from kokoro_onnx import Kokoro
                 _tts = Kokoro(os.path.join(TTS_DIR, "kokoro-v1.0.int8.onnx"), os.path.join(TTS_DIR, "voices-v1.0.bin"))
-            audio, sr = _tts.create(text, voice=VOICES[voice], speed=1.0, lang="en-us")
+            name, lang = VOICES[voice]
+            audio, sr = _tts.create(text, voice=name, speed=1.0, lang=lang)
             buf = io.BytesIO(); sf.write(buf, audio, sr, format="WAV", subtype="PCM_16")
             if len(_tts_cache) < 300:
                 _tts_cache[key] = buf.getvalue()
@@ -144,25 +145,39 @@ SYSTEM = ("You help a deaf or speech-impaired person talk. You get raw output of
           "NO WATR -> No, I don't want water.\nYES THANK YOU -> Yes, thank you.\nMOM SICK -> My mom is sick.\nTHIRSTY DRINK -> I'm thirsty, can I have a drink?\nHELP DOCTR -> Please help, I need a doctor.")
 
 
-def groq(tokens, context):
+def llm(system, user, max_tokens=400):
+    """One Groq chat call. Free tier allows 10 requests/min: on 429 wait as told (max 6 s) and retry once."""
     key = os.environ.get("GROQ_API_KEY")
     if not key:
         raise RuntimeError("no GROQ_API_KEY")
-    user = f"Conversation so far:\n{context}\n\nRecognizer output: {tokens}" if context else f"Recognizer output: {tokens}"
-    body = json.dumps({"model": os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b"), "temperature": 0.2, "max_tokens": 400,
+    body = json.dumps({"model": os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b"), "temperature": 0.2, "max_tokens": max_tokens,
                        "reasoning_effort": "low",
-                       "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]}).encode()
+                       "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}).encode()
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", body,
                                  {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "claude-gesture"})
-    for attempt in range(2):  # free tier allows 10 requests/min (429): wait as told (max 6 s) and retry once
+    for attempt in range(2):
         try:
-            with urllib.request.urlopen(req, timeout=8) as r:
-                return json.load(r)["choices"][0]["message"]["content"].strip().strip('"')
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.load(r)["choices"][0]["message"]["content"].strip()
         except urllib.error.HTTPError as e:
             print(f"Groq HTTP {e.code} (attempt {attempt + 1})", flush=True)
             if e.code != 429 and e.code < 500 or attempt == 1:
                 raise
             time.sleep(min(float(e.headers.get("retry-after") or 2), 6))
+
+
+def llm_list(system, user, n, max_tokens=500):
+    """LLM reply that must be a JSON array of n short strings (trust boundary: validate shape and length)."""
+    out = json.loads(re.search(r"\[.*\]", llm(system, user, max_tokens), re.S).group(0))
+    out = [str(x).strip()[:120] for x in out if str(x).strip()]
+    if len(out) < n:
+        raise ValueError(f"expected {n} items, got {len(out)}")
+    return out[:n]
+
+
+def groq(tokens, context):
+    user = f"Conversation so far:\n{context}\n\nRecognizer output: {tokens}" if context else f"Recognizer output: {tokens}"
+    return llm(SYSTEM, user).strip('"')
 
 
 WORDS = {"YES": "Yes", "NO": "No", "HELLO": "Hello", "BATHROOM": "where is the bathroom"}
@@ -187,6 +202,88 @@ def compose(inp: ComposeIn):
         return {"sentence": groq(tokens, inp.context[-800:]), "source": "Groq LLM"}
     except Exception as e:
         return {"sentence": offline(tokens), "source": f"offline rules ({type(e).__name__})"}
+
+
+class SuggestIn(BaseModel):
+    prefix: str
+    before: str = ""
+
+
+@app.post("/api/suggest")
+def suggest(inp: SuggestIn):
+    """Next-word help while fingerspelling: 3 likely words that start with the letters signed so far."""
+    prefix = re.sub(r"[^A-Za-z]", "", inp.prefix)[:20].lower()
+    if len(prefix) < 2:
+        return {"words": []}
+    try:
+        words = llm_list("You complete words for a deaf person who is fingerspelling slowly. Reply with a JSON array of 3 common "
+                         "English words that start with the given letters and fit the sentence so far. Lowercase, no explanations.",
+                         f"Sentence so far: {inp.before[-200:] or '(start)'}\nLetters: {prefix}", 3, 300)
+        return {"words": [w.lower() for w in words if w.lower().startswith(prefix)][:3]}
+    except Exception as e:
+        return {"words": [], "error": type(e).__name__}
+
+
+class RepliesIn(BaseModel):
+    heard: str
+    context: str = ""
+
+
+@app.post("/api/replies")
+def replies(inp: RepliesIn):
+    """The hearing person said something: offer 3 short answers the signer can send with one tap."""
+    heard = inp.heard.strip()[:300]
+    try:
+        return {"replies": llm_list("A deaf person is in a conversation. The other person just spoke. Suggest 3 short, different, natural "
+                                    "replies the deaf person might want to give (max 8 words each, first person). "
+                                    "Reply with a JSON array of 3 strings only.",
+                                    f"Conversation so far:\n{inp.context[-600:]}\n\nThey just said: {heard}", 3), "source": "Groq LLM"}
+    except Exception as e:
+        return {"replies": ["Yes, please.", "No, thank you.", "Could you repeat that, please?"], "source": f"default ({type(e).__name__})"}
+
+
+class TranslateIn(BaseModel):
+    texts: list[str]
+
+
+_hi_cache = {}
+
+
+@app.post("/api/translate")
+def translate(inp: TranslateIn):
+    """English -> Hindi (Devanagari) for the Hindi voice. One LLM call for the whole list; cached."""
+    texts = [t.strip()[:200] for t in inp.texts[:20]]
+    todo = [t for t in dict.fromkeys(texts) if t and t not in _hi_cache]
+    if todo:
+        try:
+            out = llm_list("Translate each English sentence into simple, natural spoken Hindi in Devanagari script, the way people "
+                           "talk every day. Keep names as they are. Reply with a JSON array of translations in the same order only.",
+                           json.dumps(todo, ensure_ascii=False), len(todo), 1200)
+            _hi_cache.update(zip(todo, out))
+        except Exception as e:
+            return {"texts": texts, "error": type(e).__name__}  # caller falls back to English
+    return {"texts": [_hi_cache.get(t, t) for t in texts]}
+
+
+class BoardIn(BaseModel):
+    situation: str
+    keys: list[str]
+
+
+@app.post("/api/board")
+def board(inp: BoardIn):
+    """Write a phrase board for a situation (e.g. hospital visit): one short sentence per sign, most important first."""
+    situation, keys = inp.situation.strip()[:120], inp.keys[:20]
+    if not situation or not keys:
+        return {"error": "need a situation"}
+    try:
+        return {"phrases": llm_list(f"A deaf person will use a board of {len(keys)} one-sign sentences in this situation. Write the "
+                                    f"{len(keys)} most useful short sentences they would need to say (max 9 words each, first person, "
+                                    "polite, the most urgent or common first; include a greeting, yes/no style answers and asking for help; no personal facts such as names, allergies or medicines). "
+                                    f"Reply with a JSON array of exactly {len(keys)} strings only.",
+                                    f"Situation: {situation}", len(keys), 900)}
+    except Exception as e:
+        return {"error": f"could not write phrases ({type(e).__name__}), try again in a minute"}
 
 
 @app.get("/")
