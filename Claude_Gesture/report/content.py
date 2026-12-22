@@ -166,7 +166,9 @@ B += [("h1", "3. Proposed Solution"), ("h2", "3.1 Methodology"),
                "soft-voting ensemble return the top-5 classes with probabilities.",
                "Stabilisation: a sign is accepted only after it is held steady (0.6 s for phrases, 0.9 s for letters), shown by a filling ring.",
                "Language: a single sign speaks a whole phrase, or the collected letters and words are sent to the language model, which writes a sentence.",
-               "Speech: the sentence is spoken by the Kokoro neural voice; the hearing person answers by voice and the reply is shown as text."]),
+               "Speech: the sentence is spoken by the Kokoro neural voice in English or Hindi; the hearing person answers by voice and the reply is shown as text.",
+               "Assistance: the language model also suggests the word being spelled, offers three short replies to what the hearing person said, "
+               "translates output into Hindi and can write a whole phrase board for a situation such as a hospital visit."]),
       ("p", "Data was not recorded by hand. Public datasets were downloaded, every image was passed through the same MediaPipe hand landmarker, "
             "and only the landmarks were kept. The training set was augmented with mirroring, rotation, stretching and noise. Models were "
             "trained on an 80/20 stratified split and evaluated on the untouched 20%."),
@@ -270,6 +272,13 @@ B += [("h1", "3. Proposed Solution"), ("h2", "3.1 Methodology"),
             "Raghav.\" from the misspelt \"HELO MY NAM RAGHAV\" and \"My mom is sick, please help.\" from \"MOM SICK HELP\". The Kokoro voice takes "
             "about 1 to 2.5 seconds to synthesise a short sentence on this CPU; the 15 phrase-board sentences are synthesised once when the page "
             "opens, so they then play immediately."),
+      ("p", "AI assistance. Four further language-model features were added and tested with the live model. While spelling, the letters "
+            "\"WAT\" gave the suggestions water and watch, and \"HOS\" gave hospital, host and hospice; a suggestion is reused while it still fits, so "
+            "the free-tier limit of 10 requests a minute is not exceeded. When the hearing person asked \"Do you want tea or coffee?\", three replies "
+            "were offered (\"I'll have tea, please.\", \"Coffee sounds good.\", \"Just water, thanks.\"), and one tap speaks the chosen reply. With the "
+            "Hindi output selected, \"Please help me.\" became \"कृपया मेरी मदद करें।\" and was spoken by Kokoro's Hindi voice. For the situation "
+            "\"hospital visit\" the model wrote 15 new phrases such as \"I need a doctor, please.\" and \"Can you call my family?\"; the prompt forbids "
+            "personal facts such as allergies, because an early version invented one."),
       ("p", "Speed. Measured on the test laptop (i5-1145G7, Iris Xe, 8 GB): MediaPipe hand tracking takes about 22 ms per frame on the integrated "
             "GPU (63 ms on CPU only). Moving it into a Web Worker keeps the page at 60 frames per second while recognition runs at 15–22 frames "
             "per second. The round trip from browser to server and back is about 70–100 ms with the ensemble."),
@@ -284,6 +293,9 @@ B += [("h1", "3. Proposed Solution"), ("h2", "3.1 Methodology"),
             "works section; a Models section with the dataset statistics, model comparison table and confusion matrix computed live from the "
             "metrics files; and a Sign charts page (Figure 3.8) that can be printed and held up during a conversation."),
       ("img", "chart.png", "Figure 3.8: Printable sign charts (phrases, gestures and alphabet)", 62),
+      ("p", "Figure 3.9 shows the AI helpers: the EN | हिं switch on the Output card with a phrase spoken in Hindi, and three suggested "
+            "replies after the hearing person asked a question."),
+      ("img", "ai_features.png", "Figure 3.9: Hindi output (left) and AI reply suggestions (right)", 80),
       ("h2", "3.8 Upgrade from Capstone Project-I"),
       ("table", "Table 3.4: What changed between Capstone-I and Capstone-II",
        ["Aspect", "Capstone-I", "Capstone-II"],
@@ -293,9 +305,10 @@ B += [("h1", "3. Proposed Solution"), ("h2", "3.1 Methodology"),
         ["Models", "XGBoost", "Random Forest, XGBoost, PyTorch neural network and ensemble, compared"],
         ["Accuracy (5 signs)", "97.44%", pc(w["mlp"]["accuracy"])],
         ["Output", "Word list", "Fluent sentence from an LLM, offline fallback"],
-        ["Voice", "gTTS (online, robotic)", "Kokoro-82M neural voice (offline, natural, two voices)"],
+        ["Voice", "gTTS (online, robotic)", "Kokoro-82M neural voice (offline, natural; English and Hindi, female and male)"],
+        ["AI help", "None", "Word suggestions, reply suggestions, Hindi translation, AI-written phrase board"],
         ["Two-way", "No", "Voice reply shown as text in a conversation"],
-        ["Interface", "Gradio, laptop only", "Custom responsive web app, laptop and phone, sign charts"],
+        ["Interface", "Gradio, laptop only", "Custom responsive web app, laptop and phone, sign charts; public on Hugging Face Spaces"],
         ["Speed", "~10 FPS, Python loop", "15–22 FPS tracking in a Web Worker, 60 FPS interface"]],
        [20, 30, 50]),
       ("h2", "3.9 Achievement of Objectives as Per Plan"),
@@ -310,7 +323,7 @@ B += [("h1", "3. Proposed Solution"), ("h2", "3.1 Methodology"),
         ["One-sign phrases", "Functional", "Achieved (15 editable phrases)"],
         ["Real-time on CPU", "≥ 8 recognitions/s", "Achieved (15–22/s, interface 60 FPS)"],
         ["Phone-friendly interface", "Responsive layout", "Achieved (tested at 390 px width)"],
-        ["Public deployment", "Public HTTPS URL", "In progress"]],
+        ["Public deployment", "Public HTTPS URL", "Achieved (Hugging Face Spaces)"]],
        [40, 28, 32]),
       ("break",)]
 
@@ -349,16 +362,16 @@ B += [("h1", "5. Conclusion and Future Directions"), ("h2", "5.1 Conclusion"),
       ("p", "Recognition alone is not communication. The generative AI layer, a language model for sentences and a neural voice for speech, is "
             "what makes the output understandable and pleasant for the listener, and the Phrase Board makes the most common messages almost "
             "instant. All of this runs in real time on an ordinary laptop without a GPU and in a phone-sized browser window, which supports our "
-            "aim of an assistive tool that anyone can use."),
+            "aim of an assistive tool that anyone can use. The application is also public at "
+            "https://huggingface.co/spaces/RaghavvGG/sign-language-ai, where a phone can use it over HTTPS."),
       ("h2", "5.2 Future Directions"),
       ("bul", ["Dynamic word signs: a sequence model (GRU or transformer) over landmark sequences to recognise moving signs such as THANK YOU",
                "Indian Sign Language (ISL) mode, which matters most for deployment in India",
                "On-device inference: export the neural network to ONNX so recognition also runs fully in the phone browser",
-               "Language model features: next-word suggestions while spelling, conversation-aware replies, and translation into Hindi",
                "Voice cloning so a user can choose a voice that represents them",
                "Two-hand signs and facial expressions with MediaPipe Holistic",
                "User studies with members of the deaf and hard-of-hearing community",
-               "A public HTTPS deployment and an installable progressive web app for phones"]),
+               "An installable progressive web app for phones, and a server in India to cut the delay of the public version"]),
       ("break",)]
 
 REFS = [

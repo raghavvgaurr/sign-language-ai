@@ -19,6 +19,8 @@ cd C:\Users\ragha\Downloads\projects\Claude_Gesture
 .venv\Scripts\python -m uvicorn server.app:app --port 8000
 ```
 
+**Live:** https://huggingface.co/spaces/RaghavvGG/sign-language-ai
+
 First-time setup on a new computer (Python 3.11):
 
 ```powershell

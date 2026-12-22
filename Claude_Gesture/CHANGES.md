@@ -77,6 +77,19 @@ The ensemble averages the three models' probabilities. All numbers are written t
 - **Phone:** single-column layout, big touch targets, front camera, settings tucked into one collapsed panel.
 - **Sign charts** (`web/chart.html`): phrases, gestures and A–Z photos on one printable page, opened from the "Sign charts" button.
 
+### AI helpers (second round, all using the same LLM call `llm()` in `server/app.py`)
+| Feature | Endpoint | Tested with the live model |
+|---|---|---|
+| Next-word suggestions while spelling | `POST /api/suggest` | "WAT" → water, watch · "HOS" → hospital, host, hospice |
+| 3 reply suggestions after the hearing person speaks (or types) | `POST /api/replies` | "Do you want tea or coffee?" → "I'll have tea, please." / "Coffee sounds good." / "Just water, thanks." |
+| Hindi output: EN / हिं switch on the Output card, female/male voice in Settings | `POST /api/translate` + Kokoro Hindi voices | "Please help me." → "कृपया मेरी मदद करें।" |
+| AI phrase board: type a situation, get 15 phrases | `POST /api/board` | "hospital visit" → "I need a doctor, please.", "Can you call my family?" … |
+
+LLM replies are checked before use (must be a JSON list of the right length). Suggestions reuse the last answer while it still fits, to stay under Groq's 10 requests a minute. The board prompt forbids personal facts (an early version invented an allergy).
+
+### Deployment
+Live at https://huggingface.co/spaces/RaghavvGG/sign-language-ai (Docker, free CPU, HTTPS so phone cameras work). It replaced the Capstone-I Gradio app in the same Space; that version is in the Space history and at the root of the GitHub repo. New free Docker Spaces need HF PRO, so the existing Space was reused. `GROQ_API_KEY` is a Space secret. Round trip from India is about 270 ms (server in the US), so the laptop version is faster for a live demo.
+
 ## 4. Things tried and removed (and why)
 
 | Tried | Result | Decision |
