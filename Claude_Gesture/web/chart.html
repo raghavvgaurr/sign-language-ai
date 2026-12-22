@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Gesture · Sign Charts</title>
+<style>
+  body{font:16px "Segoe UI",system-ui,sans-serif;margin:0;color:#111;background:#fff}
+  header{position:sticky;top:0;background:#fffe;backdrop-filter:blur(8px);border-bottom:1px solid #ddd;padding:12px 20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:1}
+  header h1{font-size:18px;margin:0 auto 0 0}
+  header a,header button{border:1px solid #222;border-radius:99px;padding:7px 14px;font:inherit;font-size:14px;background:#fff;color:#111;text-decoration:none;cursor:pointer}
+  header button{background:#111;color:#fff}
+  main{padding:20px;max-width:1100px;margin:auto}
+  section{margin-bottom:34px;break-after:page}
+  h2{margin:0 0 4px;font-size:24px}p.sub{margin:0 0 16px;color:#555}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .c{border:2px solid #222;border-radius:14px;padding:10px;display:flex;gap:12px;align-items:center;break-inside:avoid}
+  .s{width:84px;height:84px;flex:none;display:grid;place-items:center;font-size:58px;border-radius:10px;background:#f3f3f3;position:relative;overflow:hidden}
+  .s img{width:100%;height:100%;object-fit:cover}
+  .k{position:absolute;bottom:2px;right:4px;font:700 15px sans-serif;background:#fff;padding:0 5px;border-radius:4px}
+  .c b{font-size:18px;line-height:1.25}
+  .abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+  .abc .s{width:100%;height:auto;aspect-ratio:1}
+  .abc .k{font-size:20px}
+  @media print{header{display:none}main{padding:0}body{margin:8mm}.grid{grid-template-columns:repeat(3,1fr)}.abc{grid-template-columns:repeat(6,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>✋ Sign charts</h1>
+  <a href="#phrases">Phrases</a><a href="#gestures">Gestures</a><a href="#abc">A–Z</a>
+  <button onclick="print()">Print / PDF</button>
+</header>
+<main>
+  <section id="phrases">
+    <h2>Phrases — one sign, one sentence</h2>
+    <p class="sub">Hold the sign for about half a second. The app speaks the whole sentence.</p>
+    <div class="grid" id="g"></div>
+  </section>
+  <section id="gestures">
+    <h2>Gestures</h2>
+    <p class="sub">In “Gestures” mode each one becomes a word. Build a message, then tap Speak sentence.</p>
+    <div class="grid" id="q"></div>
+  </section>
+  <section id="abc">
+    <h2>A–Z fingerspelling</h2>
+    <p class="sub">Hold each letter until the ring fills. J and Z need movement.</p>
+    <div class="abc" id="a"></div>
+  </section>
+</main>
+<script type="module">
+  import { loadBoard, isGesture, icon, GESTURE_ICON } from "./board.js";
+  const card = (sign, text) => { const d = document.createElement("div"); d.className = "c"; d.innerHTML = `<div class="s">${sign}</div><b></b>`; d.querySelector("b").textContent = text; return d; };
+  const img = (k) => `<img src="ref/${k}.jpg" alt="${k}"><span class="k">${k}</span>`;
+  for (const [k, v] of Object.entries(loadBoard())) document.getElementById("g").append(card(isGesture(k) ? icon(k) : img(k), v));
+  const QUICK = { Thumb_Up: "YES", Thumb_Down: "NO", Open_Palm: "HELLO", Closed_Fist: "STOP", Victory: "THANK YOU", ILoveYou: "I LOVE YOU", Pointing_Up: "WAIT" };
+  for (const [k, w] of Object.entries(QUICK)) document.getElementById("q").append(card(GESTURE_ICON[k], w));
+  for (const k of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") { const d = document.createElement("div"); d.className = "s"; d.innerHTML = img(k); document.getElementById("a").append(d); }
+</script>
+</body>
+</html>

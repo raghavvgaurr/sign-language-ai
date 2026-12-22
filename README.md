@@ -11,6 +11,12 @@ pinned: false
 
 # Sign Language AI — Real-Time Gesture Recognition
 
+> **Capstone Project-II upgrade → [`Claude_Gesture/`](Claude_Gesture/)**
+> The full sign-to-speech web app: A–Z fingerspelling (98.4%), one-sign phrases, everyday gestures and our 5 signs;
+> Random Forest vs XGBoost vs PyTorch neural network; LLM sentences; natural offline voice (Kokoro); voice reply; works on laptop and phone browsers.
+> What changed and why: [`Claude_Gesture/CHANGES.md`](Claude_Gesture/CHANGES.md) · Report: [`Claude_Gesture/report/`](Claude_Gesture/report/).
+> The files below are the Capstone-I version, kept as they were.
+
 Real-time hand gesture recognition system that converts sign language into text and speech.
 
 ## Demo

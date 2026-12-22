@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<title>Claude Gesture · Sign-to-Speech AI</title>
+<link rel="stylesheet" href="vendor/lenis.css">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body data-mode="phrase">
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="wordmark" href="#top">Gesture<span>/</span><em>AI</em></a>
+  <nav class="links">
+    <a href="#studio">Studio</a>
+    <a href="#how">How it works</a>
+    <a href="#lab">Models</a>
+  </nav>
+  <div class="pills">
+    <span class="pill" id="pServer" title="Server connection"><i></i><span class="pillTxt">live</span></span>
+    <span class="pill mono hideSm" id="pFps">– fps</span>
+    <span class="pill mono hideSm" id="pLat">– ms</span>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="heroText">
+    <p class="eyebrow reveal">Capstone · sign language → speech</p>
+    <h1 class="reveal">Sign it.<br><em>We'll say it out loud.</em></h1>
+    <p class="lede reveal">Show a sign to your webcam and the app speaks for you, in a natural voice. Whole sentences from a single sign, fingerspelling A–Z, and everyday gestures. The other person answers by voice.</p>
+    <div class="ctaRow reveal">
+      <a class="btn solid" href="#studio">Start signing <span aria-hidden="true">↓</span></a>
+      <a class="btn ghost" href="chart.html" target="_blank" rel="noopener">Sign charts</a>
+    </div>
+  </div>
+  <figure class="heroHand reveal" aria-label="Animated hand landmarks">
+    <canvas id="heroHand" width="520" height="520"></canvas>
+    <figcaption><span class="mono">21 landmarks</span><b id="heroLetter">H</b></figcaption>
+  </figure>
+  <dl class="stats">
+    <div><dt>A–Z accuracy, held-out</dt><dd class="mono" data-count="98.4" data-suffix="%">0</dd></div>
+    <div><dt>on other people's hands</dt><dd class="mono" data-count="97.7" data-suffix="%">0</dd></div>
+    <div><dt>training samples merged</dt><dd class="mono" data-count="18646">0</dd></div>
+    <div><dt>one-sign sentences</dt><dd class="mono" data-count="15">0</dd></div>
+  </dl>
+</section>
+
+<!-- ============ STUDIO ============ -->
+<section class="section" id="studio">
+  <div class="sectionHead">
+    <p class="eyebrow">01 — Studio</p>
+    <h2>Talk with your <em>hands.</em></h2>
+    <div class="headActions">
+      <nav class="tabs">
+        <button class="tab active" data-tab="talk">Talk</button>
+        <button class="tab" data-tab="learn">Learn A–Z</button>
+      </nav>
+      <a class="chartBtn" href="chart.html" target="_blank" rel="noopener">Sign charts ↗</a>
+    </div>
+  </div>
+
+  <div id="talk" class="page active">
+    <div class="stage">
+      <div class="videoWrap">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="bigLabel" id="bigLabel"><span id="bigText"></span><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="ring" id="holdRing"/></svg></div>
+        <div class="hint" id="hint">Starting camera…</div>
+        <div class="live" id="live" aria-live="polite"></div>
+      </div>
+      <div class="seg" id="modeSeg" role="tablist" aria-label="Signing mode">
+        <button data-mode="phrase" class="on">Phrases</button>
+        <button data-mode="alphabet">A–Z spelling</button>
+        <button data-mode="quick">Gestures</button>
+        <button data-mode="words">Our 5 signs</button>
+      </div>
+      <p class="modeHelp" id="modeHelp"></p>
+      <details class="settings">
+        <summary>Settings</summary>
+        <div class="setGrid">
+          <label>Voice
+            <select id="voiceSel"><option value="heart">Heart · natural female</option><option value="michael">Michael · natural male</option></select>
+          </label>
+          <label>Model
+            <select id="modelSel">
+              <option value="ensemble">Ensemble (all 3)</option>
+              <option value="mlp">Neural net</option>
+              <option value="xgb">XGBoost</option>
+              <option value="rf">Random Forest</option>
+            </select>
+          </label>
+          <label>Hold time <span class="range"><input type="range" id="holdMs" min="400" max="1600" step="100" value="600"><span id="holdVal" class="mono">0.6s</span></span></label>
+        </div>
+      </details>
+    </div>
+
+    <div class="side">
+      <div class="card output" id="output" aria-live="polite">
+        <div class="outHead">
+          <h3>Output</h3>
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button class="iconBtn" id="bReplay" title="Say it again">↻ Replay</button>
+        </div>
+        <p class="outText" id="outText"><span class="placeholder">What you sign will appear here, and be spoken.</span></p>
+        <p class="outNote mono" id="outNote"></p>
+      </div>
+
+      <div class="card boardCard">
+        <div class="outHead"><h3>Phrases</h3><button class="iconBtn" id="bReset" hidden>Reset</button><button class="iconBtn" id="bEdit">Edit</button></div>
+        <div class="boardList" id="boardList" data-lenis-prevent></div>
+      </div>
+
+      <div class="card builder">
+        <h3>Message</h3>
+        <div class="tokens"><span id="tokens"></span><span class="cur" id="curWord"></span><span class="caret">|</span><span class="tokensEmpty" id="tokensEmpty">Signed words collect here…</span></div>
+        <div class="btnRow">
+          <button id="bSpace">Space</button>
+          <button id="bBack">Back</button>
+          <button id="bClear">Clear</button>
+        </div>
+        <button class="primary wide" id="bCompose">Speak sentence <kbd class="hideSm">↵</kbd></button>
+      </div>
+
+      <div class="card chat">
+        <div class="outHead"><h3>Conversation</h3><button class="iconBtn mic" id="bMic" title="The hearing person speaks">Reply by voice</button></div>
+        <div id="chat" data-lenis-prevent><p class="chatEmpty" id="chatEmpty">Signed sentences and spoken replies show up here.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="learn" class="page">
+    <div class="card learnCard">
+      <div class="learnRow">
+        <div class="target" id="target">A</div>
+        <img id="refImg" alt="reference sign">
+        <div class="learnStats">
+          <div><span>Score</span><b id="score" class="mono">0</b></div>
+          <div><span>Streak</span><b id="streak" class="mono">0</b></div>
+          <div><span>Seeing</span><b id="seeing" class="mono">–</b></div>
+          <button id="bSkip">Skip →</button>
+        </div>
+      </div>
+      <div class="learnVideo" id="learnVideoSlot"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW ============ -->
+<section class="section" id="how">
+  <div class="sectionHead">
+    <p class="eyebrow">02 — How it works</p>
+    <h2>From pixels to a <em>spoken sentence.</em></h2>
+  </div>
+  <ol class="bento">
+    <li class="card spot reveal wide"><span class="n mono">01</span><h4>See</h4><p>MediaPipe runs in the browser and finds 21 3-D points on your hand. The video never leaves the device.</p><span class="tag mono">deep learning · on-device</span></li>
+    <li class="card spot reveal"><span class="n mono">02</span><h4>Normalise</h4><p>Points are made wrist-relative and scale-free, so distance and position don't matter.</p><span class="tag mono">63 features</span></li>
+    <li class="card spot reveal"><span class="n mono">03</span><h4>Classify</h4><p>Random Forest, XGBoost and a PyTorch network, trained on 18k merged samples, vote together.</p><span class="tag mono">classic ML + DL</span></li>
+    <li class="card spot reveal"><span class="n mono">04</span><h4>Stabilise</h4><p>A sign counts only when it is held steady, so a passing hand shape never types by mistake.</p><span class="tag mono">hold-to-commit</span></li>
+    <li class="card spot reveal"><span class="n mono">05</span><h4>Compose</h4><p>An LLM turns "HELLO WATER" into "Hello, I need water." Built-in rules if there's no internet.</p><span class="tag mono">generative AI</span></li>
+    <li class="card spot reveal wide"><span class="n mono">06</span><h4>Speak &amp; listen</h4><p>A natural neural voice (Kokoro, open-source, runs offline on the laptop) speaks the sentence. The hearing person replies by voice and it appears as text.</p><span class="tag mono">neural text-to-speech · speech-to-text</span></li>
+  </ol>
+</section>
+
+<!-- ============ MODEL LAB ============ -->
+<section class="section" id="lab">
+  <div class="sectionHead">
+    <p class="eyebrow">03 — Under the hood</p>
+    <h2>Models, <em>measured.</em></h2>
+  </div>
+  <div class="labGrid">
+    <div class="card spot"><h3>Dataset</h3><div id="dataInfo"></div></div>
+    <div class="card spot"><h3>Model comparison <select id="labTask"><option value="alphabet">A–Z</option><option value="words">Our 5 signs</option></select></h3><div id="modelCmp"></div></div>
+  </div>
+  <div class="card spot"><h3>Confusion matrix · <span id="cmName"></span></h3><div class="tableWrap"><canvas id="cm"></canvas></div></div>
+</section>
+
+<footer class="foot">
+  <span class="wordmark">Gesture<span>/</span><em>AI</em></span>
+  <span class="mono">MediaPipe · scikit-learn · XGBoost · PyTorch · FastAPI · Groq LLM · Kokoro TTS</span>
+</footer>
+
+<script src="vendor/lenis.min.js"></script>
+<script type="module" src="ui.js?v=5"></script>
+<script type="module" src="app.js?v=5"></script>
+</body>
+</html>
