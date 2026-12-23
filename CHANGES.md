@@ -1,7 +1,7 @@
 # What changed: from Gesture_Ai to Claude Gesture
 
 This file explains what was built on top of the original `Gesture_Ai` project, how each part was done, and why.
-The original code (`Gesture_Ai_*.py`, `predictor.py`, `sentence_builder.py`, `tts_engine.py`, `app.py`) stays unchanged at the root of the `sign-language-ai` repository; this app lives in `Claude_Gesture/`. Our Capstone-I recordings are reused from `sign_data/`.
+The original Capstone-I code (`Gesture_Ai_*.py`, `predictor.py`, `sentence_builder.py`, `tts_engine.py`, `app.py`) was replaced by this app; it is still in this repository's git history. Our Capstone-I recordings are reused from `sign_data/`.
 
 ---
 
@@ -88,7 +88,7 @@ The ensemble averages the three models' probabilities. All numbers are written t
 LLM replies are checked before use (must be a JSON list of the right length). Suggestions reuse the last answer while it still fits, to stay under Groq's 10 requests a minute. The board prompt forbids personal facts (an early version invented an allergy).
 
 ### Deployment
-Live at https://huggingface.co/spaces/RaghavvGG/sign-language-ai (Docker, free CPU, HTTPS so phone cameras work). It replaced the Capstone-I Gradio app in the same Space; that version is in the Space history and at the root of the GitHub repo. New free Docker Spaces need HF PRO, so the existing Space was reused. `GROQ_API_KEY` is a Space secret. Round trip from India is about 270 ms (server in the US), so the laptop version is faster for a live demo.
+Live at https://huggingface.co/spaces/RaghavvGG/sign-language-ai (Docker, free CPU, HTTPS so phone cameras work). It replaced the Capstone-I Gradio app in the same Space; that version is in the Space history and in this repository's git history. New free Docker Spaces need HF PRO, so the existing Space was reused. `GROQ_API_KEY` is a Space secret. Round trip from India is about 270 ms (server in the US), so the laptop version is faster for a live demo.
 
 ## 4. Things tried and removed (and why)
 
